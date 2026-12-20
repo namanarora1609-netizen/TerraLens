@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background:
+    radial-gradient(1100px 550px at 75% -10%, rgba(34, 211, 238, 0.08) 0%, transparent 60%),
+    radial-gradient(900px 500px at 10% 10%, rgba(59, 130, 246, 0.06) 0%, transparent 55%),
+    #050a12;
+  color: #e6edf5;
+}
+
+/* thin scrollbar to match the dark theme */
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #1e2a3d; border-radius: 4px; }
