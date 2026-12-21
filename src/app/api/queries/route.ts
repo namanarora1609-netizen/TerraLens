@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit, clientKey } from "@/lib/ratelimit";
 import { createQuery, listQueries, PlaceNotFoundError } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +9,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const rl = rateLimit(clientKey(req, "queries"), 30, 60 * 1000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "rate_limited", retryAfterSec: rl.retryAfterSec }, { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } });
+  }
   let body: { question?: string; place?: string; days?: number };
   try {
     body = await req.json();

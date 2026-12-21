@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { getQuery } from "@/lib/queries";
 import { getCurrentUser } from "@/lib/auth";
+import { rateLimit, clientKey } from "@/lib/ratelimit";
 import { spendCredits, COSTS, InsufficientCredits } from "@/lib/credits";
 import { runAnalysisPipeline } from "@/lib/ai/pipeline";
 
@@ -11,6 +12,13 @@ export const dynamic = "force-dynamic";
  * Server-Sent Events stream: plan -> observations -> answer (deltas) -> done.
  */
 export async function POST(req: NextRequest) {
+  const rl = rateLimit(clientKey(req, "analyze"), 10, 60 * 1000);
+  if (!rl.ok) {
+    return new Response(JSON.stringify({ error: "rate_limited", retryAfterSec: rl.retryAfterSec }), {
+      status: 429,
+      headers: { "Retry-After": String(rl.retryAfterSec) },
+    });
+  }
   const user = await getCurrentUser();
   if (!user) {
     return new Response(

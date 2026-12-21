@@ -70,6 +70,31 @@ export default function MethodologyPage() {
           in your account page.
         </p>
       </div>
+    
+      <div className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+        <h2 className="text-xl font-semibold text-white">Sources, models & limits (full detail)</h2>
+        <div className="mt-4 space-y-4 text-sm leading-relaxed text-white/70">
+          <div>
+            <p className="font-semibold text-white/90">Imagery sources</p>
+            <p>Sentinel-2 L2A (10 m, 5-day revisit) and Landsat 9 (30 m, 16-day) from the earth-search STAC API (Element84, AWS Open Data). Tiles rendered with the public TiTiler demo. No paid imagery, no accounts, no API keys for imagery.</p>
+          </div>
+          <div>
+            <p className="font-semibold text-white/90">Models</p>
+            <p>Planner + vision analyzer + composer run on Gemini (default) or any OpenAI-compatible endpoint when <code>GEMINI_API_KEY</code>/<code>OPENAI_API_KEY</code> is set. Without a key an honest <em>mock analyst</em> runs: it reports the comparison dates and fetches evidence but never invents observations, and says so in every answer. Every call and image is logged to <code>model_calls</code>/<code>images_used</code> in SQLite for audit.</p>
+          </div>
+          <div>
+            <p className="font-semibold text-white/90">Limits we will not hide</p>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>10 m pixels: buildings/ships/earthworks visible; people, plates, small changes are not.</li>
+              <li>Clouds hide ground; we cap cloud cover in searches but haze can still fool analysis.</li>
+              <li>"Latest" imagery is often 2–5+ days old. Every claim cites its capture date — analysis is never presented as newer than the imagery.</li>
+              <li>Counts from 10 m tiles are estimates, not censuses.</li>
+              <li>Geocoding uses Nominatim; ambiguous place names resolve to a fallback point.</li>
+              <li>Rate limits: 30 queries/min, 10 analyses/min, 5 sign-in codes per 10 min, per IP.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

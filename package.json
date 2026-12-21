@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "next lint",
-    "recheck": "node scripts/recheck.mjs"
+    "recheck": "node scripts/recheck.mjs",
+    "digest": "node scripts/digest.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.4.1",

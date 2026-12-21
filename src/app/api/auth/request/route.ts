@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { issueMagicCode } from "@/lib/auth";
+import { sendEmail, magicCodeEmail, emailConfigured } from "@/lib/email";
+import { rateLimit, clientKey } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +12,17 @@ export async function POST(req: NextRequest) {
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) {
     return new Response(JSON.stringify({ error: "valid email required" }), { status: 400 });
   }
+  const rl = rateLimit(clientKey(req, "auth-request"), 5, 10 * 60 * 1000);
+  if (!rl.ok) {
+    return new Response(JSON.stringify({ error: "too many requests", retryAfterSec: rl.retryAfterSec }), {
+      status: 429,
+      headers: { "Retry-After": String(rl.retryAfterSec) },
+    });
+  }
+
   const { code, expiresAt } = issueMagicCode(clean);
-  const emailDeliveryConfigured = Boolean(process.env.RESEND_API_KEY);
+  const emailDeliveryConfigured = emailConfigured();
+  if (emailDeliveryConfigured) await sendEmail({ to: clean, subject: "Your TerraLens sign-in code", html: magicCodeEmail(code), kind: "magic-code" });
   return new Response(
     JSON.stringify({
       ok: true,
