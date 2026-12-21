@@ -1,146 +1,89 @@
-# TerraLens 🛰️
+<div align="center">
 
-**AI satellite intelligence on free imagery.** Type a question about a place —
-a port, a factory, an AI data centre — and TerraLens resolves it, pulls the
-latest free satellite captures, and shows you two dates side by side, each
-stamped with its true capture date.
+# 🛰️ TerraLens
 
-Inspired conceptually by [Aureum](https://aureum-eo.ai). Original product,
-original code, original branding.
+**Ask any place a question. Get satellite evidence with dates.**
 
-## Status: Phase 1
+Type *"is that new battery factory nearly finished?"* — TerraLens pulls the latest free satellite
+imagery, compares captures, and answers with a verdict, evidence images, and the exact dates it checked.
 
-- [x] **Phase 1** — app skeleton, geocoding, free imagery lookup, map/imagery viewer, persistence
-- [ ] **Phase 2** — AI analyst layer (question planner → vision analysis → answer composer, streaming)
-- [ ] **Phase 3** — Track mode, scheduled re-checks, credit system, auth
-- [ ] **Phase 4** — pricing, SEO pages, share cards, email digests, launch polish
+[Web app](#quick-start) · [Desktop app](#desktop-app) · [Methodology](#honest-limits) · [MIT License](LICENSE)
 
-## Quickstart
+![TerraLens viewer](docs/screenshots/01-viewer-abilene.png)
+
+</div>
+
+## What it does
+
+| | |
+|---|---|
+| **Query mode** | Ask a plain-English question about a place (port, factory, AI data centre). TerraLens geocodes it, pulls the newest free captures, and an AI analyst compares them and answers with dated evidence. |
+| **Track mode** | Save an asset with a standing question and a re-check cadence. New imagery triggers a re-check; every reading lands on a dated timeline you can share publicly. |
+| **Credits** | 1,000 free credits/month. Analysis 25 · track create 10 · re-check 5. See [pricing](#). |
+
+Built on **free data only**: Sentinel-2 (10 m, ~5-day revisit) and Landsat 9 (30 m) via the
+earth-search STAC API + TiTiler. No imagery accounts, no API keys, no paid feeds.
+
+![AI analyst](docs/screenshots/03-analysis-abilene.png)
+
+## Every claim has a date
+
+This is the product rule: **analysis is never presented as newer than the imagery.** Each reading
+shows its capture dates, the imagery source, and a "how I checked" line. The AI is honest about
+10 m pixel limits — counts are estimates, clouds are real, people are not visible from Sentinel-2.
+
+## Quick start (web)
 
 ```bash
-npm install
-cp .env.example .env   # optional — free defaults are baked in
+git clone https://github.com/namanarora1609-netizen/TerraLens
+cd TerraLens && npm install
+cp .env.example .env   # optional: AI keys, email, cron secret
 npm run dev            # http://localhost:3000
 ```
 
-Then type a question and a place, e.g.:
+Try: *"Stargate data centre, Abilene, Texas"* — you'll see the latest Sentinel-2 captures side by side, dated.
 
-- question: *"Is construction picking up around the new data centre?"*
-- place: `Stargate data centre, Abilene, Texas`
+Optional env (see `.env.example`): `GEMINI_API_KEY` or `OPENAI_API_KEY` (+ `OPENAI_BASE_URL`, `OPENAI_MODEL`) enable the real AI analyst; without them an honest mock analyst runs. `RESEND_API_KEY` enables email sign-in codes + weekly digests. `STRIPE_SECRET_KEY` enables Pro checkout. `CRON_SECRET` protects scheduler endpoints.
 
-You'll get the two most recent cloud-free captures side by side, zoomable, with
-capture dates stamped on each. Every query is persisted to SQLite.
+## Desktop app
 
-## Stack
-
-| Layer | Choice | Notes |
-| --- | --- | --- |
-| Framework | Next.js (App Router) + TypeScript | deploy-ready structure |
-| Styling | Tailwind CSS v4 | dark spacey aesthetic |
-| Map | MapLibre GL | free, no API key |
-| Geocoding | OpenStreetMap Nominatim | free; 1 req/s respected, proper User-Agent set |
-| Imagery discovery | element84 **earth-search** STAC API | AWS Open Data, **zero signup** |
-| Imagery render | TiTiler demo instance (proxied) | renders public Sentinel-2 COGs, **zero signup** |
-| Tile delivery | built-in `/api/imagery/tile/{z}/{x}/{y}` proxy | TiTiler demo sends no CORS headers, so the app proxies tiles and adds caching |
-| Persistence | SQLite via `better-sqlite3` | dev DB; structured to swap to hosted Postgres |
-
-## Data sources (all free, no signup required in Phase 1)
-
-- **Sentinel-2 L2A** — 10 m, revisit ~5 days, COGs on AWS Open Data. Rendered
-  as true-colour map tiles via TiTiler. This is the primary, full-resolution
-  source.
-- **Landsat 9/8 Collection 2 SR** — 30 m, revisit ~16 days. Discovery works via
-  STAC; its AWS COGs are requester-pays so TerraLens shows the item's public
-  quicklook preview instead of tiles (labelled honestly in the UI).
-
-**APIs that required signup: none.** Every Phase 1 capability runs on
-keyless public endpoints. The Copernicus Data Space (free account) or Sentinel
-Hub free tier can be swapped in later for higher rate limits; both would be
-coded behind env vars with graceful fallback.
-
-## Architecture
-
-```
-src/
-├── app/
-│   ├── page.tsx                  # landing: big question box + how it works + recent lookups
-│   ├── track/page.tsx            # Track mode placeholder (Phase 3)
-│   ├── query/[id]/page.tsx       # persisted query → viewer
-│   └── api/
-│       ├── geocode/route.ts      # GET  place → coords + bbox (Nominatim)
-│       ├── imagery/
-│       │   ├── route.ts          # GET  bbox + days → available captures (STAC)
-│       │   └── tile/[z]/[x]/[y]/route.ts  # CORS-free tile proxy (allowlisted AWS Open Data COGs)
-│       └── queries/
-│           ├── route.ts          # GET list / POST create (geocode + STAC + persist)
-│           └── [id]/route.ts     # GET stored query with captures
-├── components/
-│   ├── QuestionBox.tsx           # question + place form
-│   ├── QueryExperience.tsx       # synced MapLibre split view + capture picker + method line
-│   └── Nav.tsx
-└── lib/
-    ├── nominatim.ts              # geocoding + progressive place-name fallback
-    ├── stac.ts                   # STAC search, TiTiler tile URLs, comparison picker
-    ├── queries.ts                # persistence service
-    └── db.ts                     # better-sqlite3 singleton + schema
-```
-
-### Notable behaviour
-
-- **Place-name fallback**: `Stargate data centre, Abilene, Texas` isn't a mapped
-  feature, so geocoding progressively drops leading segments and matches
-  `Abilene, Texas`, flagged in the UI.
-- **Comparison picker**: prefers two Sentinel-2 captures from *different
-  acquisition passes* (neighbouring MGRS granules share a datetime); any
-  capture can be pinned to either pane.
-- **Synced maps**: pan/zoom either pane and the other follows live.
-- **Honesty line**: every query page states the imagery sources, that capture
-  dates are true acquisition times (UTC), and that 10 m pixels can't resolve
-  objects smaller than roughly a bus.
-
-## Phase 2 — AI analyst layer
-
-Optional: set `GEMINI_API_KEY` (or `OPENAI_API_KEY` + optional `OPENAI_BASE_URL`/`OPENAI_MODEL`) in `.env` to enable real analysis. Without a key, an honest mock analyst keeps the pipeline runnable.
-
-Pipeline: **question planner** (LLM picks dates + look-fors) → **imagery analysis** (vision model on 2×2 tile patches of both captures) → **answer composer** (verdict + dated evidence bullets + "HOW I CHECKED" line). The answer streams over SSE (`POST /api/analyze`), evidence images render inline with capture dates, and every model call + evidence image is logged to SQLite (`model_calls`, `images_used`) for auditability. Every claim cites its capture date — never newer than the imagery.
-
-## Phase 3 — Track mode, scheduler, credits
-
-- **Track mode**: save an asset (name, place, standing question, re-check cadence) at `/track`. Each re-check looks for Sentinel-2/Landsat captures strictly newer than the last reading, runs the Phase 2 pipeline, and appends a dated reading (verdict + answer + evidence images) to the track's timeline.
-- **Scheduler**: `GET /api/cron/recheck` re-checks every track that is due. Vercel Cron runs it every 6 hours (`vercel.json`); locally, `npm run recheck`. Protect it with `CRON_SECRET`.
-- **Credits**: 1,000 free credits/month. AI analysis 25 · track create 10 · track re-check 5. Deducted on use, itemised in `/account`, actions gated at zero with an upgrade prompt.
-- **Auth**: lightweight email + magic-code sign-in, DB-backed, no third-party dependency. Without email delivery configured the code is returned in the API response (dev mode); wire Resend in Phase 4.
-- **Demo tracks**: three seeded tracks (Abilene data centre, Strait of Hormuz, Port of Singapore) with real historical readings, so the app looks alive on first visit.
-- **/methodology**: honest explainer of sources, pipeline, and limits (10 m pixels, revisit gaps, clouds, capture-date discipline).
-
-## API quick reference
+TerraLens ships as a real desktop app (Electron) — it installs like any Windows program and runs its own embedded server:
 
 ```bash
-# geocode
-curl "localhost:3000/api/geocode?q=Abilene, Texas"
-
-# imagery for a bbox, last 30 days
-curl "localhost:3000/api/imagery?west=-99.85&south=32.35&east=-99.65&north=32.55&days=30"
-
-# create a persisted query
-curl -X POST localhost:3000/api/queries \
-  -H 'Content-Type: application/json' \
-  -d '{"question":"What is changing here?","place":"Abilene, Texas"}'
+npm run desktop:dev    # build + open the app window
+npm run dist:win       # TerraLens-Setup-x.y.z.exe (NSIS installer)
+npm run dist:mac       # dmg
+npm run dist:linux     # AppImage
 ```
+
+![Desktop app](docs/screenshots/07-electron-desktop.png)
 
 ## Screenshots
 
-![Imagery viewer — Abilene, Texas, 19 vs 12 Dec 2026](docs/screenshots/01-viewer-abilene.png)
+| | |
+|---|---|
+| ![Track list](docs/screenshots/03-track-list.png) | ![Track timeline](docs/screenshots/04-track-timeline.png) |
+| Track mode | Reading timeline |
+| ![Pricing](docs/screenshots/08-pricing.png) | ![Guide](docs/screenshots/09-guide-seo.png) |
+| Credits & Pro | Public SEO guide |
+| ![Share](docs/screenshots/10-share-card.png) | ![Mobile](docs/screenshots/12-mobile.png) |
+| Public share card | Mobile layout |
 
-![Landing page](docs/screenshots/02-landing.png)
+## Deploy
 
-## Honest limitations (Phase 1)
+See [DEPLOY.md](DEPLOY.md) — Vercel one-click (cron included) + the SQLite → Postgres swap note.
 
-- Sentinel-2: 10 m pixels, ~5 day revisit, clouds block captures.
-- Landsat renders as quicklook previews only (requester-pays COGs).
-- No AI analysis yet — that's Phase 2. Phase 1 answers "what does the imagery
-  show?", not "why does it matter?".
+## Changelog
 
-## License
+See [CHANGELOG.md](CHANGELOG.md) — v1.0.0 covers Phases 1–4.
 
-MIT — see [LICENSE](LICENSE).
+## Honest limits
+
+10 m pixels show buildings, ships, earthworks — not people or plates. Weather delays imagery.
+"Latest" often means 2–5 days old, and every answer says exactly how old. Full detail at
+`/methodology` in the app. TerraLens is inspired conceptually by the AI-EO category (e.g. Aureum);
+all code, branding and analysis are original, MIT-licensed.
+
+---
+
+Built by Naman · MIT
