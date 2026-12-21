@@ -104,6 +104,15 @@ Optional: set `GEMINI_API_KEY` (or `OPENAI_API_KEY` + optional `OPENAI_BASE_URL`
 
 Pipeline: **question planner** (LLM picks dates + look-fors) → **imagery analysis** (vision model on 2×2 tile patches of both captures) → **answer composer** (verdict + dated evidence bullets + "HOW I CHECKED" line). The answer streams over SSE (`POST /api/analyze`), evidence images render inline with capture dates, and every model call + evidence image is logged to SQLite (`model_calls`, `images_used`) for auditability. Every claim cites its capture date — never newer than the imagery.
 
+## Phase 3 — Track mode, scheduler, credits
+
+- **Track mode**: save an asset (name, place, standing question, re-check cadence) at `/track`. Each re-check looks for Sentinel-2/Landsat captures strictly newer than the last reading, runs the Phase 2 pipeline, and appends a dated reading (verdict + answer + evidence images) to the track's timeline.
+- **Scheduler**: `GET /api/cron/recheck` re-checks every track that is due. Vercel Cron runs it every 6 hours (`vercel.json`); locally, `npm run recheck`. Protect it with `CRON_SECRET`.
+- **Credits**: 1,000 free credits/month. AI analysis 25 · track create 10 · track re-check 5. Deducted on use, itemised in `/account`, actions gated at zero with an upgrade prompt.
+- **Auth**: lightweight email + magic-code sign-in, DB-backed, no third-party dependency. Without email delivery configured the code is returned in the API response (dev mode); wire Resend in Phase 4.
+- **Demo tracks**: three seeded tracks (Abilene data centre, Strait of Hormuz, Port of Singapore) with real historical readings, so the app looks alive on first visit.
+- **/methodology**: honest explainer of sources, pipeline, and limits (10 m pixels, revisit gaps, clouds, capture-date discipline).
+
 ## API quick reference
 
 ```bash

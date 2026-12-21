@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 import { getQuery } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/auth";
+import { spendCredits, COSTS, InsufficientCredits } from "@/lib/credits";
 import { runAnalysisPipeline } from "@/lib/ai/pipeline";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +11,16 @@ export const dynamic = "force-dynamic";
  * Server-Sent Events stream: plan -> observations -> answer (deltas) -> done.
  */
 export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return new Response(
+      JSON.stringify({
+        error: "sign_in_required",
+        message: "Sign in to run the AI analyst (25 credits/month free).",
+      }),
+      { status: 401 }
+    );
+  }
   const body = (await req.json().catch(() => ({}))) as { queryId?: string };
   const queryId = body.queryId;
   if (!queryId) {
@@ -32,6 +44,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let balanceAfter = user.credits;
+  try {
+    balanceAfter = spendCredits(user, COSTS.aiAnalysis, `AI analysis: ${query.question.slice(0, 80)}`);
+  } catch (err) {
+    if (err instanceof InsufficientCredits) {
+      return new Response(
+        JSON.stringify({
+          error: "insufficient_credits",
+          balance: err.balance,
+          needed: err.needed,
+          message: "You are out of credits. Upgrade to Pro to keep analysing.",
+        }),
+        { status: 402 }
+      );
+    }
+    throw err;
+  }
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -43,6 +73,7 @@ export async function POST(req: NextRequest) {
       } catch (err) {
         send({ stage: "error", message: String(err).slice(0, 500) });
       } finally {
+        send({ stage: "credits", balance: balanceAfter });
         controller.enqueue(encoder.encode("data: [DONE]\n\n"));
         controller.close();
       }

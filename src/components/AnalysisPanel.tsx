@@ -70,6 +70,8 @@ export default function AnalysisPanel({
   const [answer, setAnswer] = useState("");
   const [done, setDone] = useState<DoneShape | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [gate, setGate] = useState<string | null>(null);
+  const [balance, setBalance] = useState<number | null>(null);
   const answerBoxRef = useRef<HTMLDivElement>(null);
 
   const evidence = useMemo(() => {
@@ -104,8 +106,18 @@ export default function AnalysisPanel({
         body: JSON.stringify({ queryId }),
       });
       if (!res.ok || !res.body) {
-        const msg = await res.text().catch(() => "analysis failed");
-        throw new Error(msg.slice(0, 300));
+        const data = (await res.json().catch(() => null)) as { message?: string; error?: string } | null;
+        if (res.status === 401) {
+          setGate("Sign in to run the AI analyst — 1,000 free credits/month. /signin");
+          setRunning(false);
+          return;
+        }
+        if (res.status === 402) {
+          setGate(data?.message ?? "You are out of credits. Upgrade to Pro to keep analysing.");
+          setRunning(false);
+          return;
+        }
+        throw new Error(data?.error ?? "analysis failed");
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -128,6 +140,7 @@ export default function AnalysisPanel({
             setAnswer((prev) => prev + (event.delta ?? ""));
             answerBoxRef.current?.scrollTo({ top: answerBoxRef.current.scrollHeight });
           } else if (event.stage === "done") setDone(event.result ?? {});
+          else if (event.stage === "credits") setBalance(event.balance as number);
           else if (event.stage === "error") setError(event.message ?? "unknown error");
         }
       }
@@ -227,6 +240,19 @@ export default function AnalysisPanel({
             </figure>
           ))}
         </div>
+      )}
+
+      {gate && (
+        <p className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-200">
+          ⚡ {gate.split(" /signin")[0]}{" "}
+          <a href="/signin" className="underline">Sign in</a>
+          {" · "}
+          <a href="/#pricing" className="underline">Pricing</a>
+        </p>
+      )}
+
+      {balance !== null && (
+        <p className="mt-2 text-xs text-white/40">Credit balance: {balance}</p>
       )}
 
       {error && (

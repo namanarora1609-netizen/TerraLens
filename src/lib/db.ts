@@ -84,4 +84,67 @@ CREATE TABLE IF NOT EXISTS images_used (
 );
 
 CREATE INDEX IF NOT EXISTS idx_images_used_query ON images_used(query_id);
+
+-- Phase 3: accounts, credits, tracks, readings
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  email TEXT NOT NULL UNIQUE,
+  credits INTEGER NOT NULL DEFAULT 1000,
+  credits_month TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS auth_codes (
+  email TEXT PRIMARY KEY,
+  code TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS credit_events (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  delta INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  balance_after INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_credit_events_user ON credit_events(user_id);
+
+CREATE TABLE IF NOT EXISTS tracks (
+  id TEXT PRIMARY KEY,
+  user_id TEXT REFERENCES users(id),
+  name TEXT NOT NULL,
+  place_resolved TEXT NOT NULL,
+  bbox TEXT NOT NULL,
+  standing_question TEXT NOT NULL,
+  cadence_days INTEGER NOT NULL DEFAULT 5,
+  last_capture_datetime TEXT,
+  is_demo INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS readings (
+  id TEXT PRIMARY KEY,
+  track_id TEXT NOT NULL REFERENCES tracks(id),
+  left_capture_id TEXT,
+  right_capture_id TEXT,
+  verdict TEXT NOT NULL,
+  answer_md TEXT NOT NULL,
+  confidence TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  evidence_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_readings_track ON readings(track_id);
 `);

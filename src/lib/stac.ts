@@ -60,14 +60,16 @@ function tileUrlFor(visualHref: string): string {
 
 export async function searchCaptures(
   bbox: BBox,
-  opts: { days?: number; maxCloud?: number; limit?: number } = {}
+  opts: { days?: number; maxCloud?: number; limit?: number; fromISO?: string; toISO?: string } = {}
 ): Promise<Capture[]> {
   const days = opts.days ?? 90;
   const maxCloud = opts.maxCloud ?? 70;
   const limit = opts.limit ?? 40;
 
-  const end = new Date();
-  const start = new Date(end.getTime() - days * 24 * 3600 * 1000);
+  const end = opts.toISO ? new Date(opts.toISO) : new Date();
+  const start = opts.fromISO
+    ? new Date(opts.fromISO)
+    : new Date(end.getTime() - days * 24 * 3600 * 1000);
 
   const body = {
     collections: Object.keys(COLLECTION_META),
