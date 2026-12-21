@@ -98,6 +98,12 @@ src/
   dates are true acquisition times (UTC), and that 10 m pixels can't resolve
   objects smaller than roughly a bus.
 
+## Phase 2 — AI analyst layer
+
+Optional: set `GEMINI_API_KEY` (or `OPENAI_API_KEY` + optional `OPENAI_BASE_URL`/`OPENAI_MODEL`) in `.env` to enable real analysis. Without a key, an honest mock analyst keeps the pipeline runnable.
+
+Pipeline: **question planner** (LLM picks dates + look-fors) → **imagery analysis** (vision model on 2×2 tile patches of both captures) → **answer composer** (verdict + dated evidence bullets + "HOW I CHECKED" line). The answer streams over SSE (`POST /api/analyze`), evidence images render inline with capture dates, and every model call + evidence image is logged to SQLite (`model_calls`, `images_used`) for auditability. Every claim cites its capture date — never newer than the imagery.
+
 ## API quick reference
 
 ```bash

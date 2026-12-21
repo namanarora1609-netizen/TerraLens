@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import QueryExperience from "@/components/QueryExperience";
+import AnalysisPanel from "@/components/AnalysisPanel";
 import { getQuery } from "@/lib/queries";
+import { getStoredAnalysis } from "@/lib/ai/pipeline";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +42,21 @@ export default async function QueryPage({
         captures={stored.captures}
         initialLeftId={stored.leftCaptureId}
         initialRightId={stored.rightCaptureId}
+      />
+      <AnalysisPanel
+        queryId={stored.id}
+        captures={stored.captures}
+        leftId={stored.leftCaptureId}
+        rightId={stored.rightCaptureId}
+        bbox={stored.bbox}
+        stored={
+          (() => {
+            const a = getStoredAnalysis(stored.id);
+            return a
+              ? { answerMd: a.answerMd, provider: a.provider, model: a.model, createdAt: a.createdAt }
+              : null;
+          })()
+        }
       />
     </div>
   );
